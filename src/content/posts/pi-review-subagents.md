@@ -148,24 +148,25 @@ I changed the instructions and tried the same file again. This time the finding 
 
 ## The files in my setup
 
-We created six files. Four are text and config in Pi's agents folder, and two are small extensions:
+We created six files. Four are text and config in Pi's agents folder, and two are small extensions. The paths in these tables are relative to `~/.pi/agent/`.
 
-| File                                                  | What it does                                                 |
-| ----------------------------------------------------- | ------------------------------------------------------------ |
-| `~/.pi/agent/agents/llm-reviewer.md`                  | Defines the LLM-only reviewer.                               |
-| `~/.pi/agent/agents/decision-reviewer.md`             | Defines the reviewer that uses `rule_check`.                 |
-| `~/.pi/agent/agents/review-report-format.md`          | Gives both reviewers the same report layout.                 |
-| `~/.pi/agent/agents/decision-reviewer.rules.yaml`     | Lists the fixed questions, decision model and cutoff score.  |
-| `~/.pi/agent/extensions/decision-rules.ts`            | Registers `rule_check` and turns model scores into verdicts. |
-| `~/.pi/agent/extensions/ollama-model-registration.ts` | Tells Pi how to reach my local decision models.              |
+| File                                      | What it does                                                 |
+| ----------------------------------------- | ------------------------------------------------------------ |
+| `agents/llm-reviewer.md`                  | Defines the LLM-only reviewer.                               |
+| `agents/decision-reviewer.md`             | Defines the reviewer that uses `rule_check`.                 |
+| `agents/review-report-format.md`          | Gives both reviewers the same report layout.                 |
+| `agents/decision-reviewer.rules.yaml`     | Lists the fixed questions, decision model and cutoff score.  |
+| `extensions/decision-rules.ts`            | Registers `rule_check` and turns model scores into verdicts. |
+| `extensions/ollama-model-registration.ts` | Tells Pi how to reach my local decision models.              |
 
-If you use a hosted decision model that's already available in Pi, you can skip the Ollama extension. The rest of my setup reuses these files as-is:
+If you use a hosted decision model that's already available in Pi, you can skip the Ollama extension.
 
-| File                                                                                    | Where it comes from                                                                                                            |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `~/.pi/agent/extensions/subagent/index.ts`                                              | Symlink to Pi's bundled example. It isn't enabled by default; linking the example into the extensions folder makes Pi load it. |
-| `~/.pi/agent/extensions/subagent/agents.ts`                                             | Symlink to the other file in the same example. The example's README shows how to link both.                                    |
-| `~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/skills/ponytail-review/SKILL.md` | Part of the installed ponytail package.                                                                                        |
+The rest is reused as-is. Pi doesn't load its subagent example by default; the example's README shows how to link its two files into the extensions folder. The `ponytail-review/SKILL.md` file comes from the installed ponytail package under `~/.pi/agent/npm/`.
+
+| File                            | Where it comes from  |
+| ------------------------------- | -------------------- |
+| `extensions/subagent/index.ts`  | Pi example (symlink) |
+| `extensions/subagent/agents.ts` | Pi example (symlink) |
 
 ## Running them side by side
 
