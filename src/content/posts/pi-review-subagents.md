@@ -5,6 +5,7 @@ title: "Two code reviewers in Pi: who gets the final say?"
 slug: pi-review-subagents
 featured: false
 draft: false
+ogImage: ../../assets/images/pi-review-subagents-og.png
 tags:
   - ai
   - agents
@@ -20,6 +21,8 @@ I want a reviewer to start with the changes and the requirements, not the conver
 
 - **llm-reviewer**: one large language model (LLM) reads the change and writes the whole review.
 - **decision-reviewer**: an LLM still reads the whole change, but a decision model answers a fixed set of review questions. The LLM can disagree, but it has to show the answer it got.
+
+![Pi sends a review request to two subagents. llm-reviewer makes every call itself; decision-reviewer uses rule_check to get verdicts from a decision model running in Ollama.](@/assets/images/pi-review-subagents.svg)
 
 ## A subagent is a fresh agent with a job description
 
