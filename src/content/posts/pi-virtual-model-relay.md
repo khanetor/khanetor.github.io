@@ -152,9 +152,137 @@ export default function (pi: ExtensionAPI) {
 
 A _classifier_ is Pi's name for this kind of model. Pi asks a registered provider to name the code that runs its classifiers, even for a built-in API, so the extension hands each call to Pi's own System One client. The API key is a placeholder; a local Ollama doesn't need a real one.
 
-Relay then calls `ctx.modelRegistry.classify()` with short conversation excerpts and the questions. It checks that it got valid scores before using them. Nobody has to pull a "yes" out of a chat reply.
+Here are `readyToCode()` and `isCorrection()`, lightly trimmed from my extension. They show the `medium` settings, and the questions are copied word for word. A few small helpers are left out. `cut()` shortens text to a maximum length, `textOf()` pulls the text out of a message, and `lastUserIndex()` finds my latest message. `toolCallsThisTurn()` lists each tool call since then as its name plus a file path, command or code, cut to 100 characters.
 
-With `medium` selected, `d3:4b` gets at most 4 seconds. Both readiness answers need 0.9, and a correction needs 0.8. These are settings, not test results. They carried over from earlier versions of the router, and I still need to recheck them on this model. A cutoff of 0.9 doesn't mean the model is right nine times out of ten.
+```ts
+import type { ClassifierBoolQuestion, JsonObject } from "@earendil-works/pi-ai";
+import type {
+  ExtensionContext,
+  ModelRouteRequest,
+} from "@earendil-works/pi-coding-agent";
+
+type Request = ModelRouteRequest<RouterState>;
+
+const D3 = { id: "d3:4b", timeoutMs: 4_000, ready: 0.9, correction: 0.8 };
+
+/** The decision model's yes-or-no scores, or undefined when it is unavailable, slow, or fails. */
+async function ask(
+  request: Request,
+  ctx: ExtensionContext,
+  state: JsonObject,
+  questions: Record<string, ClassifierBoolQuestion>
+): Promise<Record<string, number> | undefined> {
+  const model = ctx.modelRegistry.findOfType("classifier", "ollama", D3.id);
+  if (!model) return undefined;
+  const timeout = AbortSignal.timeout(D3.timeoutMs);
+  const signal = request.signal
+    ? AbortSignal.any([request.signal, timeout])
+    : timeout;
+  try {
+    const result = await ctx.modelRegistry.classify(
+      model,
+      { state, questions },
+      { signal }
+    );
+    if (result.stopReason !== "stop") return undefined;
+    const scores: Record<string, number> = {};
+    for (const [id, answer] of Object.entries(result.answers)) {
+      if (
+        answer.type !== "bool" ||
+        !Number.isFinite(answer.probability) ||
+        answer.probability < 0 ||
+        answer.probability > 1
+      )
+        return undefined;
+      scores[id] = answer.probability;
+    }
+    return scores;
+  } catch {
+    return undefined;
+  }
+}
+
+/** While planning: should the next step be Sol's first edit? */
+async function readyToCode(request: Request, ctx: ExtensionContext) {
+  const { messages } = request;
+  const scores = await ask(
+    request,
+    ctx,
+    {
+      request: cut(textOf(messages[lastUserIndex(messages)]), 1200),
+      agent_notes: cut(
+        textOf(messages.findLast(message => message.role === "assistant")),
+        600
+      ),
+      recent_tool_calls: toolCallsThisTurn(messages).slice(-6),
+    },
+    {
+      wants_change: {
+        type: "bool",
+        instructions:
+          "Does `request` ask the agent to change code or files (implement, fix, add, edit, apply, update)? Answer no if it only asks a question, a review, an investigation, or a plan or proposal.",
+        criteria: {
+          true: "Asks for changes",
+          false: "Asks for an answer, review, or plan",
+        },
+      },
+      ready: {
+        type: "bool",
+        instructions:
+          "Judging from `agent_notes` and `recent_tool_calls`, has the agent already read the files it needs, so its next step can be an edit?",
+        criteria: {
+          true: "Has read enough to edit",
+          false: "Still needs to explore",
+        },
+      },
+    }
+  );
+  return (
+    !!scores &&
+    Math.min(scores.wants_change ?? 0, scores.ready ?? 0) >= D3.ready
+  );
+}
+
+/** While coding: is my new message a minor correction of Sol's last change? */
+async function isCorrection(request: Request, ctx: ExtensionContext) {
+  const { messages } = request;
+  const current = lastUserIndex(messages);
+  const previous = messages
+    .slice(0, current)
+    .findLastIndex(message => message.role === "user");
+  if (current < 0 || previous < 0) return false;
+  const reply = textOf(
+    messages
+      .slice(previous + 1, current)
+      .findLast(message => message.role === "assistant")
+  );
+  const scores = await ask(
+    request,
+    ctx,
+    {
+      previous_request: cut(textOf(messages[previous]), 600),
+      agent_reply: reply.slice(-500),
+      new_message: cut(textOf(messages[current]), 800),
+    },
+    {
+      correction: {
+        type: "bool",
+        instructions:
+          "The agent just changed code for `previous_request`. Is `new_message` a minor correction or small follow-up on that same code change, such as fixing an error it caused, adjusting the result, re-running or testing it, or repeating a step? Answer no if it starts a new task, asks a question, or opens a design discussion.",
+        criteria: {
+          true: "Minor correction or follow-up on the same change",
+          false: "New task, question, or discussion",
+        },
+      },
+    }
+  );
+  return (scores?.correction ?? 0) >= D3.correction;
+}
+```
+
+The state keys, like `agent_notes`, are the names the questions refer to. If something goes wrong, `ask()` returns `undefined`, and both checks count that as a no. That includes a missing model, an error, a timeout, or an answer that isn't a usable yes-or-no score. Nobody has to pull a "yes" out of a chat reply.
+
+The 4-second limit and the 0.9 and 0.8 cutoffs are settings, not test results. They carried over from earlier versions of the router, and I still need to recheck them on this model. A cutoff of 0.9 doesn't mean the model is right nine times out of ten.
 
 The two models' thinking levels don't change with the picker: Opus always plans at `xhigh`, Sol always codes at `low`. My `low` level uses a different decision model, a shorter time limit and looser cutoffs.
 
