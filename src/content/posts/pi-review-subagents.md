@@ -27,13 +27,19 @@ A subagent is a second agent that my main agent can hand a task to. I use Pi's [
 
 The new process gets the task, but not the chat that led up to it. It can still work in the same folder: it reads the code, runs `git diff` to see what changed, and sends its report back to my main agent.
 
-Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the model and the tools. The rest of the file adds standing instructions for the reviewer. Here's my first reviewer's header, with the description shortened:
+Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the model and the tools. The rest of the file adds standing instructions for the reviewer. Here's a shortened excerpt from `llm-reviewer.md`:
 
-```yaml
+```markdown
+---
 name: llm-reviewer
-description: Independent, read-only code review in a fresh context. ...
+description: Independent, read-only code review in a fresh context.
 tools: read, grep, find, ls, bash
 model: openai-codex/gpt-6.2-astra:high
+---
+
+Judge the code by what it does, not by what its author says it does.
+Follow the ponytail-review skill for the review method and checks.
+Use ~/.pi/agent/agents/review-report-format.md for the report layout.
 ```
 
 There's no `edit` or `write` tool in the list, but `bash` can still write files. "Read-only" is a rule in the instructions, not a lock. And the task itself can still carry my reasoning, so I tell the reviewer what to check, not why I think the patch is fine.
@@ -69,7 +75,24 @@ The reviewer needs a decision model that Pi can call, but it doesn't matter wher
 
 ### How a rule check works
 
-`decision-reviewer` reads `llm-reviewer`'s instructions and uses the same report format. It adds one tool, `rule_check`, and a YAML file where I write the questions and pick the decision model. Here's the rule for comments, shortened:
+`decision-reviewer` has its own instructions. Here's a shortened excerpt from `decision-reviewer.md`:
+
+```markdown
+---
+name: decision-reviewer
+description: Independent code review with binding decision-model verdicts.
+model: anthropic/claude-opus-5-5:high
+tools: read, grep, find, ls, bash, rule_check
+---
+
+Use ~/.pi/agent/agents/review-report-format.md for the report layout.
+Use rule_check for every applicable rule in decision-reviewer.rules.yaml.
+If rule_check is missing or fails, stop and report why the review didn't run.
+```
+
+Both reviewers read `review-report-format.md`. It tells them how to present a finding, not how to decide whether something is a finding or how serious it is. Neither reviewer reads the other's instructions. The format file sits next to the two agent files, but it doesn't have a metadata header, so Pi's subagent extension doesn't load it as an agent.
+
+`rule_check` is inactive by default. Only `decision-reviewer` names it in its tool list. The questions and the choice of decision model live in `decision-reviewer.rules.yaml`. Here's the rule for comments, shortened:
 
 ```yaml
 comment.allowed:
@@ -95,12 +118,6 @@ For a rule that only picks a label, like how serious a finding is, the tool uses
 
 If the TODO comes back as a violation, a second rule asks what to do with its content. For example, a note about why a workaround exists might belong in the commit message. The rule doesn't tell me whether the workaround actually works. The LLM still has to read the code for that.
 
-`rule_check` starts out inactive. I add it to `decision-reviewer`'s tool list, leaving `llm-reviewer`'s list alone:
-
-```yaml
-tools: read, grep, find, ls, bash, rule_check
-```
-
 ## What "binding" means
 
 The tool computes the verdict. The instructions say what the LLM has to do with it:
@@ -116,7 +133,7 @@ The tool computes the verdict. The instructions say what the LLM has to do with 
 
 ## What the first test run taught me
 
-Before pointing it at real code, I tried `decision-reviewer` on a toy repository with one staged file, `greet.py`:
+An early version of `decision-reviewer` read `llm-reviewer`'s instructions as well as the rule file. I tried it on a toy repository with one staged file, `greet.py`:
 
 ```python
 # TODO: replace this greeting eventually
@@ -127,7 +144,23 @@ The requirement was "When run, greet.py prints hello followed by a newline."
 
 The decision model flagged the TODO, but couldn't decide how serious it was. My first prompt didn't say what to do when the violation was clear but the severity wasn't. The LLM put it under **Should fix** anyway, borrowing a rule from `llm-reviewer`. It explained why, but I'd built the tool so it wouldn't make that call itself.
 
-I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer.
+I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer. I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all.
+
+## The files in my setup
+
+Here are the files in my review setup, including Pi's example extension and the installed review skill. All paths start from my home directory (`~`).
+
+| File                                                                                    | What it does                                                 |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `~/.pi/agent/agents/llm-reviewer.md`                                                    | Defines the LLM-only reviewer.                               |
+| `~/.pi/agent/agents/decision-reviewer.md`                                               | Defines the reviewer that uses `rule_check`.                 |
+| `~/.pi/agent/agents/review-report-format.md`                                            | Gives both reviewers the same report layout.                 |
+| `~/.pi/agent/agents/decision-reviewer.rules.yaml`                                       | Lists the fixed questions, decision model and cutoff score.  |
+| `~/.pi/agent/extensions/decision-rules.ts`                                              | Registers `rule_check` and turns model scores into verdicts. |
+| `~/.pi/agent/extensions/ollama-model-registration.ts`                                   | Registers my local decision models with Pi.                  |
+| `~/.pi/agent/extensions/subagent/index.ts`                                              | Starts each subagent in its own Pi process.                  |
+| `~/.pi/agent/extensions/subagent/agents.ts`                                             | Finds and reads the agent definitions.                       |
+| `~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/skills/ponytail-review/SKILL.md` | Gives `llm-reviewer` its baseline review method.             |
 
 ## Running them side by side
 
