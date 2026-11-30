@@ -23,7 +23,7 @@ I want a reviewer to start with the changes and the requirements, not the conver
 
 ## A subagent is a fresh agent with a job description
 
-A subagent is a second agent that my main agent can hand a task to. I use Pi's [example subagent extension](https://github.com/earendil-works/pi/tree/main/packages/coding-agent/examples/extensions/subagent) unchanged. It adds a `subagent` tool, which starts a separate Pi process for each delegated task.
+A subagent is a second agent that my main agent can hand a task to. I didn't write that part. Pi ships an [example subagent extension](https://github.com/earendil-works/pi/tree/main/packages/coding-agent/examples/extensions/subagent), and I linked it into my setup unchanged. It adds a `subagent` tool, which starts a separate Pi process for each delegated task.
 
 The new process gets the task, but not the chat that led up to it. It can still work in the same folder: it reads the code, runs `git diff` to see what changed, and sends its report back to my main agent.
 
@@ -148,19 +148,24 @@ I changed the instructions and tried the same file again. This time the finding 
 
 ## The files in my setup
 
-Here are the files in my review setup, including Pi's example extension and the installed review skill. All paths start from my home directory (`~`).
+I wrote six files. Four are text and config in Pi's agents folder, and two are small extensions:
 
-| File                                                                                    | What it does                                                 |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `~/.pi/agent/agents/llm-reviewer.md`                                                    | Defines the LLM-only reviewer.                               |
-| `~/.pi/agent/agents/decision-reviewer.md`                                               | Defines the reviewer that uses `rule_check`.                 |
-| `~/.pi/agent/agents/review-report-format.md`                                            | Gives both reviewers the same report layout.                 |
-| `~/.pi/agent/agents/decision-reviewer.rules.yaml`                                       | Lists the fixed questions, decision model and cutoff score.  |
-| `~/.pi/agent/extensions/decision-rules.ts`                                              | Registers `rule_check` and turns model scores into verdicts. |
-| `~/.pi/agent/extensions/ollama-model-registration.ts`                                   | Registers my local decision models with Pi.                  |
-| `~/.pi/agent/extensions/subagent/index.ts`                                              | Starts each subagent in its own Pi process.                  |
-| `~/.pi/agent/extensions/subagent/agents.ts`                                             | Finds and reads the agent definitions.                       |
-| `~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/skills/ponytail-review/SKILL.md` | Gives `llm-reviewer` its baseline review method.             |
+| File                                                  | What it does                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------ |
+| `~/.pi/agent/agents/llm-reviewer.md`                  | Defines the LLM-only reviewer.                               |
+| `~/.pi/agent/agents/decision-reviewer.md`             | Defines the reviewer that uses `rule_check`.                 |
+| `~/.pi/agent/agents/review-report-format.md`          | Gives both reviewers the same report layout.                 |
+| `~/.pi/agent/agents/decision-reviewer.rules.yaml`     | Lists the fixed questions, decision model and cutoff score.  |
+| `~/.pi/agent/extensions/decision-rules.ts`            | Registers `rule_check` and turns model scores into verdicts. |
+| `~/.pi/agent/extensions/ollama-model-registration.ts` | Tells Pi how to reach my local decision models.              |
+
+If you use a hosted decision model that's already available in Pi, you can skip the Ollama extension. The rest of my setup reuses these files as-is:
+
+| File                                                                                    | Where it comes from                                                                                                            |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `~/.pi/agent/extensions/subagent/index.ts`                                              | Symlink to Pi's bundled example. It isn't enabled by default; linking the example into the extensions folder makes Pi load it. |
+| `~/.pi/agent/extensions/subagent/agents.ts`                                             | Symlink to the other file in the same example. The example's README shows how to link both.                                    |
+| `~/.pi/agent/npm/node_modules/@dietrichgebert/ponytail/skills/ponytail-review/SKILL.md` | Part of the installed ponytail package.                                                                                        |
 
 ## Running them side by side
 
