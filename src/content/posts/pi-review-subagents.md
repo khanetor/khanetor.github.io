@@ -18,15 +18,15 @@ An agent writes a patch. I ask it to review the patch. It tells me the code does
 I want a reviewer to start with the changes and the requirements, not the conversation that produced them. In [Pi](https://github.com/earendil-works/pi), my coding agent, I use two reviewers that start fresh:
 
 - **llm-reviewer**: one large language model (LLM) reads the change and writes the whole review.
-- **decision-reviewer**: an LLM still reads the whole change, but for a short list of fixed rules it has to ask a small model running on my laptop, and that model's answer is binding.
+- **decision-reviewer**: an LLM still reads the whole change, but a small model on my laptop answers a fixed set of review questions. The LLM can disagree, but it has to show the answer it got.
 
 ## A subagent is a fresh agent with a job description
 
-A subagent is a second agent that my main agent can hand a task to. In Pi I use the [example extension](https://github.com/earendil-works/pi/tree/main/packages/coding-agent/examples/extensions/subagent) as shipped, without changing its code. It gives my main agent a `subagent` tool, and each call starts a new `pi` process for the task.
+A subagent is a second agent that my main agent can hand a task to. I use Pi's [example subagent extension](https://github.com/earendil-works/pi/tree/main/packages/coding-agent/examples/extensions/subagent) unchanged. It adds a `subagent` tool, which starts a separate Pi process for each delegated task.
 
 The new process gets the task, but not the chat that led up to it. It can still work in the same folder: it reads the code, runs `git diff` to see what changed, and sends its report back to my main agent.
 
-Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the model and the tools. The rest of the file becomes extra system prompt: standing instructions the agent reads before any task. Here's the header of my first reviewer:
+Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the model and the tools. The rest of the file adds standing instructions for the reviewer. Here's my first reviewer's header, with the description shortened:
 
 ```yaml
 name: llm-reviewer
@@ -39,19 +39,19 @@ There's no `edit` or `write` tool in the list, but `bash` can still write files.
 
 ## Reviewer one: one model does everything
 
-llm-reviewer builds on [ponytail-review](https://github.com/DietrichGebert/ponytail), a skill by Dietrich Gebert. A skill is a reusable set of instructions an agent loads when a task calls for it. This one reviews like the person who gets the call when the code breaks. Read the code around the diff, not just the changed lines. Follow the callers, read the tests, and think about the load the code will actually see.
+`llm-reviewer` builds on [ponytail-review](https://github.com/DietrichGebert/ponytail), a skill by Dietrich Gebert. A skill is a reusable set of instructions an agent loads when a task calls for it. This one reviews like the person who gets the call when the code breaks. Read the code around the diff, not just the changed lines. Follow the callers, read the tests, and think about the load the code will actually see.
 
 One rule sets the tone: **no case, no finding**. "This might mishandle dates" doesn't count. "At midnight in Helsinki, this job uses yesterday's UTC date to look up today's orders" does. Every finding names a file and line, says what goes wrong, and proposes the smallest fix. Findings land in **Must fix**, **Should fix** and **Nice to have**, and the reviewer never changes the code itself.
 
-My agent file adds its own checks on top. Does the change meet every requirement, and build nothing nobody asked for? Is there a simpler version? Do the new tests prove anything? Is there dead code? The comment rule is strict: apart from license headers, docs on public APIs and directives that tools read, every new comment is a finding, and the report says where its content should live instead: a test, a better name, or the commit message. And when a pull request (PR) description says "tested", that's a claim to check, not a fact.
+My agent file adds its own checks on top. Did the change do what I asked? Did it add anything I didn't ask for? Do the new tests catch a real problem? I also ask it to flag added or edited comments unless they're legal notices, public API docs, or instructions a tool reads. Sometimes a better name can do the work of a comment; sometimes a test can enforce what the comment only describes. And when a pull request (PR) description says “tested,” that's a claim to check, not a fact.
 
-What bothers me is that the model writes a finding and then judges whether it made a good case. The same goes for rules the model doesn't flag: a clean report doesn't tell me whether it checked a rule and found nothing, or never looked.
+These rules are all instructions to the same model. It writes a finding and then judges whether it made a good case. If a finding never appears, I can't tell whether the model checked the rule and found nothing or skipped the check.
 
 ## Reviewer two: the LLM investigates, a small model rules
 
 “Is this function really unused?” can send a reviewer all over a repository looking for code that calls it. “Does this finding name a file, a line and a concrete case?” is a much smaller question. It takes judgment, but you can write down what counts as a yes.
 
-`decision-reviewer` keeps the LLM for the investigation and hands those smaller questions to a decision model.
+If I can express a rule in a linter, I'd rather do that: a linter checks it the same way every time. But I wanted review rules I could try without changing a project's shared tooling. With `decision-reviewer`, the LLM still investigates. It picks a rule and gathers the evidence. The local model answers the question I wrote.
 
 ### What a decision model is
 
@@ -61,7 +61,7 @@ I run a small one, [`d3:4b`](https://ollama.com/library/d3:4b), on my laptop wit
 
 ### How a rule check works
 
-decision-reviewer reads llm-reviewer's file and follows the same method and report format, so both reviewers share one set of instructions. What it adds is one tool, `rule_check`, and a YAML file of rules. The file turns parts of the review into fixed questions. Here's a shortened version of the rule for comments:
+`decision-reviewer` reads `llm-reviewer`'s instructions and uses the same report format. It adds one tool, `rule_check`, and a YAML file where I write the questions and pick the decision model. Here's the rule for comments, shortened:
 
 ```yaml
 comment.allowed:
@@ -75,7 +75,7 @@ comment.allowed:
 
 The decision model sees the question and the possible answers. The last line is for my code: it says a "no" is the answer that means trouble.
 
-Here's how a check goes. Say a patch adds `// Temporary workaround until the old importer is gone`. The LLM calls `rule_check` with the rule's name, where the comment sits (say, `src/orders.ts:42`), the exact comment with its line of code, and the context the rule asks for: the language, and whether that code is a public API. The LLM picks the rule and the evidence. It doesn't get to write the question. The tool reads that from the YAML file.
+For a new TODO, the LLM sends the rule name, the file and line number, and the comment with the code next to it. It also says what language the file uses and whether the comment documents a public API. `rule_check` looks up the question in the YAML file. The LLM gets to choose what to check, not how to ask.
 
 Then plain code, not the LLM, turns the model's probability into a verdict. My threshold is 0.8:
 
@@ -85,7 +85,7 @@ Then plain code, not the LLM, turns the model's probability into a verdict. My t
 
 For a rule that only picks a label, like how serious a finding is, the tool uses the label if its score reaches 0.8. These are cutoffs for when to act on the model's answer, not a measure of how often it's right.
 
-If that comment comes back as a violation, a second rule asks where its content should go. The answer might be “put it in the commit message.” That tells me what to do with the comment, not whether the workaround is correct. That's still the LLM's job.
+If the TODO comes back as a violation, a second rule asks what to do with its content. For example, a note about why a workaround exists might belong in the commit message. The rule doesn't tell me whether the workaround actually works. The LLM still has to read the code for that.
 
 `rule_check` starts out inactive. I add it to `decision-reviewer`'s tool list, leaving `llm-reviewer`'s list alone:
 
@@ -95,25 +95,38 @@ tools: read, grep, find, ls, bash, rule_check
 
 ## What "binding" means
 
-A verdict only helps if the LLM can't quietly work around it. So most of decision-reviewer's instructions are a procedure:
+The tool computes the verdict. The instructions say what the LLM has to do with it:
 
 - **Violations stay in the report.** If the LLM disagrees, it can't drop the verdict. It lists it under **Disputed** with its reason, and I decide who's right.
 - **Uncertain stays uncertain.** The reviewer retries once if it has more evidence. If the model still can't decide, the item goes under **Uncertain**, and the LLM doesn't fill in its own answer.
 - **The LLM's own findings get checked.** Every draft finding, including bugs the LLM found by itself, goes through the concrete-case and severity rules. A finding with no concrete case gets reworked, or rejected under Disputed.
 - **The input gets checked first.** A PR description can contain text aimed at the reviewer rather than a person. That's prompt injection: instructions tucked into the data a model reads. This check warns about it in the diff, commit messages or PR text. The reviewer is told not to follow those instructions, even if the check finds nothing.
 - **No model, no review.** If `rule_check` is missing or fails, the reviewer reports `Review not run: <reason>` and stops. A review that quietly fell back to the LLM's own judgment would look exactly like a real one, and that's worse than no review.
-- **Everything is counted.** The report ends with `Decision model: N checks, X violations, Y uncertain, Z disputed`, and it won't say a plain "Ship" while unresolved checks could still change the verdict.
+- **The report ends with a tally.** It counts checks, violations, uncertain results, and disputes. The reviewer shouldn't give an unconditional “Ship” if an unresolved check could change the outcome.
 
-"Binding" has limits, and I'd rather say them out loud. It's a rule the reviewer follows, not something that blocks a merge. The LLM still chooses which evidence to send, and nothing checks that it ran every rule that applied. And a small model can simply be wrong.
+“Binding” is a rule for the report, not a check that blocks merging. Nothing verifies that the LLM sent the right evidence or ran every rule that applied. And the local model can still be wrong.
 
-## I ran both on this post
+## What the first test run taught me
 
-Before publishing, I ran both reviewers in parallel on the PR for this post.
+Before pointing it at real code, I tried `decision-reviewer` on a toy repository with one staged file, `greet.py`:
 
-llm-reviewer caught two wording mistakes. I'd written that my extension registers the model "in" Ollama, when it only tells Pi how to reach a model Ollama already serves. I'd also written that a fresh start keeps the author's reasoning out of the review. It keeps the conversation out, but the task can still carry my reasoning. Both are fixed above.
+```python
+# TODO: replace this greeting eventually
+print("hello")
+```
 
-`decision-reviewer` pointed out jargon I'd missed. Its report also showed two violations, both disputed by the LLM. The local model took a paragraph explaining reviewer instructions for an instruction aimed at the reviewer. It also flagged my comparison of the two designs as out of scope, even though that's what the post is about. I kept the comparison. This is one review of a draft, not a test of how well the model reviews code.
+The requirement was "When run, greet.py prints hello followed by a newline."
+
+The decision model flagged the TODO, but couldn't decide how serious it was. My first prompt didn't say what to do when the violation was clear but the severity wasn't. The LLM put it under **Should fix** anyway, borrowing a rule from `llm-reviewer`. It explained why, but I'd built the tool so it wouldn't make that call itself.
+
+I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. “Is this a problem?” and “How serious is it?” are separate questions. I hadn't said what to do when only one had an answer.
+
+## Running them side by side
+
+I ran both reviewers on this post and on another one about switching models mid-task in Pi. In that draft, I'd made a timed-out check sound like it would prevent another attempt. `llm-reviewer` read the code and saw that it could try again. `decision-reviewer` found a different mistake: the post used one name for the coding model, but the two versions of my setup used different models. The LLM spotted that by reading the files, not by calling the local model. The reviewers use different LLMs, too. I can't tell from these runs how much of the difference came from the rule checks.
+
+On this post, `llm-reviewer` caught wording that made it sound like Pi installs the local model into Ollama. `decision-reviewer` pointed out jargon, but its local model also took a paragraph explaining reviewer instructions for an instruction aimed at the reviewer. It called my comparison of the two designs out of scope, too. The LLM disputed both calls in the report. I agreed and kept the comparison.
 
 ## So which one?
 
-I keep both. `llm-reviewer` is the one to reach for when I just want a fresh read. `decision-reviewer` needs Ollama running and sometimes has to split up evidence to fit the smaller model's input limit. I use it when I want to see where a fixed rule was hard to apply. On this post, the extra model didn't settle the argument. It let me see there was one.
+I keep both. `llm-reviewer` is the one to reach for when I just want a fresh read. `decision-reviewer` needs Ollama running and sometimes has to split up evidence to fit the smaller model's input limit. Running both in parallel gives me two reads of the same change. The second report also shows me where a fixed rule was hard to apply. On this post, the extra model didn't settle the argument. It let me see there was one.
