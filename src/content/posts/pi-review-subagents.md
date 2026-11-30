@@ -148,7 +148,7 @@ I changed the instructions and tried the same file again. This time the finding 
 
 ## The files in my setup
 
-I wrote six files. Four are text and config in Pi's agents folder, and two are small extensions:
+We created six files. Four are text and config in Pi's agents folder, and two are small extensions:
 
 | File                                                  | What it does                                                 |
 | ----------------------------------------------------- | ------------------------------------------------------------ |
