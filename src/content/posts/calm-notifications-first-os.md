@@ -50,13 +50,10 @@ The concept flips that. The OS owns the notification channel, and apps _request_
 **Inbox** is the full mailbox: verified-sender badges, a security-critical lane where a bank login alert from OP cannot be deferred, due dates on every item, and urgency ratings that decay as they age. **Schedule** places items on your timeline by deadline, with live items moving their own slots and quiet days shown as quiet. **Media** is an OS-owned now-playing screen: any app, native or web, that registers a [W3C Media Session](https://www.w3.org/TR/mediasession/) gets transport controls, artwork, and its branding on the media screen and the lock screen.
 
 <figure>
-  <img
-    src="/images/calm-notifications-first-os-mockup.svg"
-    alt="Mockup of the home-screen screens: Now, Inbox, Schedule, Media"
-    width="1280"
-    height="640"
-  />
-  <figcaption class="text-center"> The four home screens side by side: Now, Inbox, Schedule, and Media, with the quota mechanics wired in (the OP Bank security lane, a live Posti delivery window, an over-quota Zalando card) and a Spotify media session. </figcaption>
+
+![Mockup of the home-screen screens: Now, Inbox, Schedule, Media](/images/calm-notifications-first-os-mockup.svg)
+
+<figcaption class="text-center">The four home screens side by side: Now, Inbox, Schedule, and Media, with the quota mechanics wired in (the OP Bank security lane, a live Posti delivery window, an over-quota Zalando card) and a Spotify media session.</figcaption>
 </figure>
 
 Media gets a second mention because of what it buys us elsewhere. Google is unlikely to ever ship native Maps or YouTube for a rival OS, and that absence is a large part of how Windows Phone died. So instead of waiting for native apps, the concept makes the _web_ tier first-class: YouTube in the browser gets OS media controls, background playback, and picture-in-picture, and the EU's DMA already makes web distribution a legitimate channel rather than a hack.
