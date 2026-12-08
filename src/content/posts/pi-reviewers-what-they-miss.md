@@ -5,6 +5,7 @@ title: "What my two Pi reviewers miss"
 slug: pi-reviewers-what-they-miss
 featured: false
 draft: false
+ogImage: ../../assets/images/pi-reviewers-what-they-miss-og.png
 tags:
   - ai
   - pi
@@ -18,6 +19,8 @@ One reviewer told me to remove two duplicate tests. It also found a regression t
 The reviewer found and explained the bug. It just didn't put it where I'd look first.
 
 This is a follow-up to [Two code reviewers in Pi: who gets the final say?](/posts/pi-review-subagents/). In that post, I set up `llm-reviewer`, which uses one language model for the whole review, and `decision-reviewer`, which uses a language model to investigate but gives a small decision model the last word on fixed questions. This time, I wanted to know where the reports helped each other and where the decision model got in the way.
+
+![Pi sends one review request to two reviewers. The decision-reviewer's report lists the duplicate tests under Should fix but the banner regression only under Uncertain, so the last line of the report names the tests first](@/assets/images/pi-reviewers-what-they-miss.svg)
 
 ## Two reads, not two votes
 
