@@ -14,13 +14,13 @@ tags:
 description: "What seven side-by-side reviews taught me about where two reviewers help each other, which rules got in the way, and what I changed."
 ---
 
-One reviewer told me to remove two duplicate tests. It also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the last line of the report, the tests came first.
+My decision reviewer told me to remove two duplicate tests. It also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first.
 
 The reviewer found and explained the bug. It just didn't put it where I'd look first.
 
-This is a follow-up to [Two code reviewers in Pi: who gets the final say?](/posts/pi-review-subagents/). In that post, I set up `llm-reviewer`, which uses one language model for the whole review, and `decision-reviewer`, which uses a language model to investigate but gives a small decision model the last word on fixed questions. This time, I wanted to know where the reports helped each other and where the decision model got in the way.
+This follows up on [Two code reviewers in Pi: who gets the final say?](/posts/pi-review-subagents/), where `llm-reviewer` lets one language model do the whole review and `decision-reviewer` gives a small decision model the last word on fixed questions. I went back through seven runs that used both, changed what didn't work, and tested the result on a small function with a known bug.
 
-![Pi sends one review request to two reviewers. The decision-reviewer's report lists the duplicate tests under Should fix but the banner regression only under Uncertain, so the last line of the report names the tests first](@/assets/images/pi-reviewers-what-they-miss.svg)
+![Pi sends one review request to two reviewers. The decision-reviewer's report lists the duplicate tests under Should fix but the banner regression only under Uncertain, so the report's closing verdict names the tests first](@/assets/images/pi-reviewers-what-they-miss.svg)
 
 ## Two reads, not two votes
 
@@ -34,16 +34,18 @@ That distinction matters. The two setups use different language models, and in o
 
 ## Ask about the case, not the severity
 
-My original severity rule asked the local model for one of three labels: **Must fix**, **Should fix**, or **Nice to have**. It answered **Uncertain** on 27 of 30 attempts, counting retries. The only label it used was **Should fix**. That is how a report ends up giving me a tidy list of small fixes while leaving the important question open.
+My original severity rule asked the local model for one of three labels: **Must fix**, **Should fix**, or **Nice to have**. It answered **Uncertain** in 27 of its 30 severity checks across the seven runs, counting retries. The only label it used was **Should fix**. That is how a report ends up giving me a tidy list of small fixes while leaving the important question open.
 
 I kept the same rule format and replaced that one question with two:
 
 1. Does the case show that the change fails to meet an explicit requirement in a material way?
 2. Does the case show incorrect behavior in use or during the intended rollout?
 
-If either answer reaches the cutoff for yes, the prompt tells the reviewer to put it under **Must fix**. Two confident nos make it **Should fix**. Otherwise severity stays pending. The tool still turns scores into verdicts; the report instructions tell the reviewer where to put them. If a pending finding could change whether I'd ship, it now comes before cleanup in the verdict.
+If either answer is yes with a score of at least 0.8, the same cutoff as in the first post, the prompt tells the reviewer to put the finding under **Must fix**. Two equally confident nos make it **Should fix**. Otherwise severity stays pending. The tool still turns scores into verdicts; the report instructions tell the reviewer where to put them. If a pending finding could change whether I'd ship, it now comes before cleanup in the verdict.
 
-I replayed the new checks on 16 archived draft findings. The old rule left 13 without a severity; the new pair left six. It put the banner regression under **Must fix**, but it also put two findings about jargon there. Fewer unanswered questions isn't the same as better judgment. I still want the report to show the case, not just the heading.
+I replayed the new checks on 16 archived draft findings. The old rule left 13 without a severity; the new pair left six. It put the banner regression under **Must fix**, but it also put two findings about jargon there.
+
+Fewer unanswered questions isn't the same as better judgment. I still want the report to show the case, not just the heading.
 
 ## Give each check evidence it can use
 
@@ -59,7 +61,7 @@ I made a small inventory function with a known bug. It was meant to subtract the
 
 I gave the same task to both reviewers. Both found the bug, called it **Must fix**, and gave the case that proved it. Both also caught the duplicate tests, but the decision reviewer still left their severity pending. This time the verdict put the wrong inventory count first.
 
-I also went back to the original Relay draft. Both reviewers flagged a missing fallback in Relay Plus: a fresh review request doesn't go to the review model if the classifier is down. The LLM-only reviewer caught the original timeout wording again. The decision reviewer pointed out a separate cost: Relay can wait for the classifier more than once in a planning turn. The new source check returned **Uncertain** on 18 of 30 attempts, including retries. The reviewing LLM also disputed two flags. I'd rather save that check for claims that would change what a reader does.
+I also went back to the original Relay draft. Both reviewers flagged a missing fallback in Relay Plus: a fresh review request doesn't go to the review model if the classifier is down. The LLM-only reviewer caught the original timeout wording again. The decision reviewer pointed out a separate cost: Relay can wait for the classifier more than once in a planning turn. In that rerun, the decision model was **Uncertain** on 18 of 30 claim checks, counting retries. The reviewing LLM also disputed two flags. I'd rather save that check for claims that would change what a reader does.
 
 ## How I ask for both now
 
