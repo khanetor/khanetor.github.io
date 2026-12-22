@@ -14,7 +14,7 @@ tags:
 description: "What fifteen side-by-side reviews taught me about where two reviewers help each other, which rules got in the way, and what I changed."
 ---
 
-My `decision-reviewer` told me to remove two duplicate tests. It also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first.
+My `decision-reviewer` told me to remove two duplicate tests. It also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first — and that's the line my eye goes to first, every time.
 
 The reviewer found and explained the bug. It just didn't put it where I'd look first.
 
@@ -40,6 +40,11 @@ I kept the same rule format and replaced that one question with two:
 
 1. Does the case show that the change fails to meet an explicit requirement in a material way?
 2. Does the case show incorrect behavior in use or during the intended rollout?
+
+Running the banner regression through them:
+
+1. Fails an explicit requirement? No — nothing in the requirements mentions the banner.
+2. Incorrect behavior in use? Yes, with a score of 0.91 — a request without a visitor ID still gets the banner.
 
 If either answer comes back yes with a score of at least 0.8 — the same cutoff as in the first post — the prompt tells the reviewer to put the finding under **Must fix**. Two equally confident nos make it **Should fix**. Otherwise severity stays pending. The tool still turns scores into verdicts; the report instructions tell the reviewer where to put them. If a pending finding could change whether I'd ship, it now comes before cleanup in the verdict.
 
@@ -82,3 +87,5 @@ I haven't tried those three changes on a new review yet.
 I already say things like "Please review the PR with two reviewer subagents." I wrote a [Pi skill](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) for that request instead of giving myself a slash command to remember. It tells the main agent to send the same target and requirements to both reviewers, without my argument for the patch. I get both reports and a short combined list that groups findings about the same problem without dropping the different cases. A reviewer staying silent about an issue isn't the same as disagreeing with it.
 
 I don't need the reports to agree. I need each finding to give me enough to check it, and I need the report to put the decision that matters before the cleanup.
+
+If you run paired reviews like these, I'd genuinely like to hear what your verdict line puts first — the case that matters, or the cleanup.
