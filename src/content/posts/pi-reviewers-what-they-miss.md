@@ -124,7 +124,7 @@ I also went back to the original Relay draft. Both reviewers flagged a missing f
 
 ## Eight real reviews later, it's better but not fixed
 
-The update helped with the problem I started with: important findings were easier to spot. In the first seven paired reviews, the decision reviewer put none of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there. One led to a fix for a misleading metric: the code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. The reviewing LLM traced the two code paths; the new severity checks put the finding at the top of the report. These were different changes, not a test of both versions on the same code.
+The update helped with the problem I started with: important findings were easier to spot. In the first seven paired reviews, the decision reviewer put none of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there. Six of those were treated as blockers, one was downgraded, and one turned into a documented limit. One of the six led to a fix for a misleading metric: the code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. The reviewing LLM traced the two code paths; the new severity checks put the finding at the top of the report. These were different changes, not a test of both versions on the same code.
 
 The two severity questions didn't pull equal weight. The question about incorrect behavior drove every useful **Must fix** call I could trace. The explicit-requirement question stayed uncertain even when a latency check used the 90th percentile and the requirement named the 95th. The mismatch was clear; whether it should block the rollout was a separate question.
 
@@ -136,10 +136,14 @@ I made three smaller changes to the decision reviewer after reading the reports:
 
 I haven't tried those three changes on a new review yet.
 
-## Now I just ask for both in plain words
+## The LLMs find the bugs, the decision model puts them where I'll see them
 
-I already say things like "Please review the PR with two reviewer subagents." I wrote a [Pi skill](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) called `two-reviewers` for that request instead of giving myself a slash command to remember. The skill doesn't review anything itself. It's a page of instructions the main agent reads when I ask for both reviewers, and it tells the agent to start them with a single `subagent` call. Both get the same target and requirements, without my argument for the patch. I get both reports and a short combined list that groups findings about the same problem without dropping the different cases. A reviewer staying silent about an issue isn't the same as disagreeing with it.
+After fifteen reviews, that's my answer. Adding a decision model didn't make my reviews better at finding bugs. The serious ones I could trace came from an LLM following the code from one file to the next. What `d3` changed was whether I saw them first or had to dig for them.
 
-I don't need the reports to agree. I need each finding to give me enough to check it, and I need the report to put the decision that matters before the cleanup.
+The crash metric shows it best. Both reviewers noticed that crashes were sampled and page loads weren't. `llm-reviewer` mentioned it in the last line of its report, next to the things it hadn't checked. `decision-reviewer` made it finding number one, under **Must fix**. It was the same problem in the same change, and only one report made it hard to miss.
 
-If you run paired reviews like these, I'd genuinely like to hear what your verdict line puts first — the case that matters, or the cleanup.
+That only worked once I stopped asking `d3` for a judgment. "How severe is this?" got a clear answer in 3 of 30 checks. "Does this case cause incorrect behavior?" got one in 10 of the 15 I could trace. If you put a decision model in your own reviewer, give it one concrete case, the evidence for it, and a question it can answer with yes or no.
+
+It doesn't replace the plain reviewer. In the last eight reviews, `llm-reviewer` found most of the problems that got fixed. `decision-reviewer` added fewer, but some were serious and appeared only in its report. That's why I still run both.
+
+I don't need the two reports to agree. I need the problem that matters to be the first thing I read.
