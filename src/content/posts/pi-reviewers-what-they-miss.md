@@ -136,13 +136,13 @@ I made three smaller changes to the decision reviewer after reading the reports:
 
 I haven't tried those three changes on a new review yet.
 
-## The LLMs find the bugs, the decision model puts them where I'll see them
+## The clearest gain was what the review put first
 
-After fifteen reviews, that's my answer. Adding a decision model didn't make my reviews better at finding bugs. The serious ones I could trace came from an LLM following the code from one file to the next. What `d3` changed was whether I saw them first or had to dig for them.
+I can't tell from these fifteen reviews whether adding a decision model helps find more bugs. The serious findings I could trace came from an LLM following the code from one file to the next. What I could see was how the revised checks changed which findings I saw first.
 
 The crash metric shows it best. Both reviewers noticed that crashes were sampled and page loads weren't. `llm-reviewer` mentioned it in the last line of its report, next to the things it hadn't checked. `decision-reviewer` made it finding number one, under **Must fix**. It was the same problem in the same change, and only one report made it hard to miss.
 
-That only worked once I stopped asking `d3` for a judgment. "How severe is this?" got a clear answer in 3 of 30 checks. "Does this case cause incorrect behavior?" got one in 10 of the 15 I could trace. If you put a decision model in your own reviewer, give it one concrete case, the evidence for it, and a question it can answer with yes or no.
+The revised rule gave `d3` a narrower judgment to make. "How severe is this?" got a clear answer in 3 of 30 checks. "Does this case cause incorrect behavior?" got one in 10 of the 15 I could trace. If you put a decision model in your own reviewer, give it one concrete case, the evidence for it, and a question it can answer with yes or no.
 
 It doesn't replace the plain reviewer. In the last eight reviews, `llm-reviewer` found most of the problems that got fixed. `decision-reviewer` added fewer, but some were serious and appeared only in its report. That's why I still run both.
 
