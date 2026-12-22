@@ -14,11 +14,13 @@ tags:
 description: "What fifteen side-by-side reviews taught me about where two reviewers help each other, which rules got in the way, and what I changed."
 ---
 
-My `decision-reviewer` told me to remove two duplicate tests. It also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first — and that's the line my eye goes to first, every time.
+My `decision-reviewer` told me to remove two duplicate tests. It's an AI code reviewer: a large language model (LLM) reads the change, and a smaller decision model answers fixed questions about its findings. I described the setup in [the previous post about my two Pi reviewers](/posts/pi-review-subagents/).
+
+On that same review, it also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first — and that's the line my eye goes to first, every time.
 
 The reviewer found and explained the bug. It just didn't put it where I'd look first.
 
-This follows up on [Two code reviewers in Pi: who gets the final say?](/posts/pi-review-subagents/), where `llm-reviewer` lets one language model do the whole review and `decision-reviewer` gives a small decision model the last word on fixed questions. I went back through the first seven runs that used both, rewrote the rules that didn't work, and tested the result on a small function with a known bug. Then I looked at how it held up in eight more reviews, which makes fifteen in all.
+I usually run it next to a second reviewer, `llm-reviewer`, where one LLM does the whole review without a decision model. I went back through the first seven runs that used both, rewrote the rules that didn't work, and tested the result on a small function with a known bug. Then I looked at how it held up in eight more reviews, which makes fifteen in all.
 
 ![Pi sends one review request to two reviewers. The decision-reviewer's report lists the duplicate tests under Should fix but the banner regression only under Uncertain, so the report's closing verdict names the tests first](@/assets/images/pi-reviewers-what-they-miss.svg)
 
