@@ -14,7 +14,7 @@ tags:
 description: "What fifteen side-by-side reviews taught me about where two reviewers help each other, which rules got in the way, and what I changed."
 ---
 
-My `decision-reviewer` told me to remove two duplicate tests. It's an AI code reviewer: a large language model (LLM) reads the change, and a smaller decision model answers fixed questions about its findings. I described the setup in [the previous post about my two Pi reviewers](/posts/pi-review-subagents/).
+My `decision-reviewer` told me to remove two duplicate tests. It's an AI code reviewer: a large language model (LLM) reads the change, and a decision model, `d3`, answers fixed questions about its findings. I described the setup in [the previous post about my two Pi reviewers](/posts/pi-review-subagents/).
 
 On that same review, it also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first — and that's the line my eye goes to first, every time.
 
@@ -34,9 +34,9 @@ On the banner change, one reviewer traced a mismatch between the redirect and th
 
 The runs show me what I got by using the two together. They don't tell me how much of the difference came from the decision model: the two setups use different language models, and in one run I gave one reviewer a more specific task.
 
-## I was asking the small model a question it couldn't answer
+## I was asking d3, my decision model, a question it couldn't answer
 
-Every question the decision model answers lives in one YAML file, `decision-reviewer.rules.yaml`. This was the rule for severity, shortened:
+The decision model is `d3:4b`, which I run on my laptop. It doesn't write text the way an LLM does. It gets a question with a fixed set of answers and gives each answer a score. All of its questions live in one YAML file, `decision-reviewer.rules.yaml`. This was the rule for severity, shortened:
 
 ```yaml
 finding.severity:
@@ -48,9 +48,9 @@ finding.severity:
     nice: A small speed-up, or a shorter form of code that already works
 ```
 
-That's a lot to ask of a small model. It has to weigh everything at once and settle on one label, and the label only counts if its score reaches 0.8, the same cutoff as in the first post. In 27 of 30 severity checks across those seven runs, counting retries, no label got there and the answer came back **Uncertain**. The only label that ever made it was **Should fix**.
+That's a lot to pack into one decision. `d3` has to weigh everything at once and settle on one label, and the label only counts if its score reaches 0.8, the same cutoff as in the first post. In 27 of 30 severity checks across those seven runs, counting retries, no label got there and the answer came back **Uncertain**. The only label that ever made it was **Should fix**.
 
-That's what happened to the banner regression. The model leaned toward `must` with a score of 0.71, then 0.78 when the reviewer retried with more evidence. Close, but still **Uncertain**. The two duplicate tests got `should` at 0.82 and 0.90, so they went straight under **Should fix**. I got a tidy list of small fixes, and the important question stayed open.
+That's what happened to the banner regression. `d3` leaned toward `must` with a score of 0.71, then 0.78 when the reviewer retried with more evidence. Close, but still **Uncertain**. The two duplicate tests got `should` at 0.82 and 0.90, so they went straight under **Should fix**. I got a tidy list of small fixes, and the important question stayed open.
 
 I kept the file format and replaced that rule with two yes-or-no rules, also shortened here:
 
@@ -106,7 +106,7 @@ claim.supported:
   violation: false
 ```
 
-A claim can say a cache updates within a minute; the polling code can show that it keeps the old value if a fetch fails. That is a small comparison the model can make. It still needs the reviewer to find and send the right code.
+A claim can say a cache updates within a minute; the polling code can show that it keeps the old value if a fetch fails. That is a small comparison a decision model can make. It still needs the reviewer to find and send the right code.
 
 The other two new rules work the same way. One compares changed code with the closest code doing the same job, and the other looks at what happens when a failure reaches its caller. Together with the severity split, that took the file from nine rules to thirteen.
 
@@ -138,7 +138,7 @@ I haven't tried those three changes on a new review yet.
 
 ## Now I just ask for both in plain words
 
-I already say things like "Please review the PR with two reviewer subagents." I wrote a [Pi skill](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) for that request instead of giving myself a slash command to remember. It tells the main agent to send the same target and requirements to both reviewers, without my argument for the patch. I get both reports and a short combined list that groups findings about the same problem without dropping the different cases. A reviewer staying silent about an issue isn't the same as disagreeing with it.
+I already say things like "Please review the PR with two reviewer subagents." I wrote a [Pi skill](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md) called `two-reviewers` for that request instead of giving myself a slash command to remember. The skill doesn't review anything itself. It's a page of instructions the main agent reads when I ask for both reviewers, and it tells the agent to start them with a single `subagent` call. Both get the same target and requirements, without my argument for the patch. I get both reports and a short combined list that groups findings about the same problem without dropping the different cases. A reviewer staying silent about an issue isn't the same as disagreeing with it.
 
 I don't need the reports to agree. I need each finding to give me enough to check it, and I need the report to put the decision that matters before the cleanup.
 
