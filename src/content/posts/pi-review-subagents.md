@@ -17,6 +17,8 @@ description: "How I built two code-review subagents in Pi: one where a single LL
 
 An agent writes a patch. I ask it to review the patch. It tells me the code does what it was designed to do. Fine, but it was the one that designed it.
 
+_Updated January 1, 2027: this post now matches the setup I use today, and [all the files are on GitHub](https://github.com/khanetor/khanetor.github.io/tree/main/examples/pi-reviewers). I wrote about what I changed, and why, in [What my two Pi reviewers miss](/posts/pi-reviewers-what-they-miss/)._
+
 I want a reviewer to start with the changes and the requirements, not the conversation that produced them. In [Pi](https://github.com/earendil-works/pi), my coding agent, I use two reviewers that start fresh:
 
 - **llm-reviewer**: one large language model (LLM) reads the change and writes the whole review.
@@ -37,7 +39,7 @@ Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the
 name: llm-reviewer
 description: Independent, read-only code review in a fresh context.
 tools: read, grep, find, ls, bash
-model: openai-codex/gpt-6.2-astra:high
+model: openai-codex/gpt-6.3-astra:high
 ---
 
 Judge the code by what it does, not by what its author says it does.
@@ -66,7 +68,7 @@ Some people would say a rule belongs in a linter (a tool that checks code automa
 
 ## Reviewer two: the LLM investigates, a decision model rules
 
-"Is this function really unused?" can send a reviewer all over a repository looking for code that calls it. "Does this finding name a file, a line and a concrete case?" is a much smaller question. It takes judgment, but you can write down what counts as a yes.
+"Is this function really unused?" can send a reviewer all over a repository looking for code that calls it. "Does this finding describe a case where the change causes incorrect behavior?" is a much smaller question. It takes judgment, but you can write down what counts as a yes.
 
 With `decision-reviewer`, the LLM still investigates. It picks a rule and gathers the evidence. A decision model answers the question I wrote.
 
@@ -84,7 +86,7 @@ The decision model can run anywhere Pi can reach; Pi supports hosted ones too. I
 ---
 name: decision-reviewer
 description: Independent code review with binding decision-model verdicts.
-model: anthropic/claude-opus-5-5:high
+model: openai-codex/gpt-6.3-astra:high
 tools: read, grep, find, ls, bash, rule_check
 ---
 
@@ -117,9 +119,9 @@ The probability of a violation is the score `rule_check` uses. Plain code, not t
 - Violation score of 0.2 or lower: **clean**.
 - Anywhere in between: **uncertain**.
 
-For a rule that only picks a label, like how serious a finding is, the tool uses the model's label if its score reaches 0.8, and calls it uncertain otherwise. These are cutoffs for when to act on the model's answer, not a measure of how often it's right.
+A rule can also just pick a label, the way my first severity rule did. Then the tool uses the model's label if its score reaches 0.8, and calls it uncertain otherwise. These are cutoffs for when to act on the model's answer, not a measure of how often it's right.
 
-If the TODO comes back as a violation, a second rule asks what to do with its content. For example, a note about why a workaround exists might belong in the commit message. The rule doesn't tell me whether the workaround actually works. The LLM still has to read the code for that.
+If the TODO comes back as a violation, the LLM has to say what to do with its content. For example, a note about why a workaround exists might belong in the commit message. The rule doesn't tell me whether the workaround actually works. The LLM still has to read the code for that.
 
 ## What "binding" means
 
@@ -127,7 +129,7 @@ The tool computes the verdict. The instructions say what the LLM has to do with 
 
 - **Violations stay in the report.** If the LLM disagrees, it can't drop the verdict. It lists it under **Disputed** with its reason, and I decide who's right.
 - **Uncertain stays uncertain.** The reviewer retries once if it has more evidence. If the model still can't decide, the item goes under **Uncertain**, and the LLM doesn't fill in its own answer.
-- **The LLM's own findings get checked.** Every draft finding, including bugs the LLM found by itself, goes through the concrete-case and severity rules. A finding with no concrete case gets reworked, or rejected under Disputed.
+- **The LLM's own findings get checked.** Every draft finding, including bugs the LLM found by itself, goes through two severity rules: does it break a requirement, and does it cause incorrect behavior? A finding with no concrete case gets reworked or dropped.
 - **The input gets checked first.** A PR description can contain text aimed at the reviewer rather than a person. That's prompt injection: instructions tucked into the data a model reads. This check looks for it in the diff, commit messages and PR text. The reviewer is told not to follow those instructions, even if the check finds nothing.
 - **No model, no review.** If `rule_check` is missing or fails, the reviewer reports `Review not run: <reason>` and stops. A review that quietly fell back to the LLM's own judgment would look exactly like a real one, and that's worse than no review.
 - **The report ends with a tally.** It counts checks, violations, uncertain results and disputes. The reviewer shouldn't give a plain **Ship** verdict if an unresolved check could change the outcome.
@@ -147,11 +149,19 @@ The requirement was "When run, greet.py prints hello followed by a newline."
 
 The decision model flagged the TODO, but couldn't decide how serious it was. My first prompt didn't say what to do when the violation was clear but the severity wasn't. The LLM put it under **Should fix** anyway, borrowing a rule from `llm-reviewer`. It explained why, but the point of the tool was that the LLM wouldn't make that call itself.
 
-I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The decision model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer. I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all.
+I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The decision model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer. I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all. The severity question itself has changed since then, too. [The follow-up](/posts/pi-reviewers-what-they-miss/#i-was-asking-d3-my-decision-model-a-question-it-couldnt-answer) shows the old and new versions.
 
-## The files in my setup
+## Set it up yourself
 
-We created six files. Four are Markdown and YAML files in Pi's agents folder, and two are small extensions. The paths in these tables are relative to `~/.pi/agent/`.
+[The full files are in this blog's repository](https://github.com/khanetor/khanetor.github.io/tree/main/examples/pi-reviewers), laid out like `~/.pi/agent/`. The README there has the exact commands. In short:
+
+1. **Get the decision model.** Install Ollama and run `ollama pull d3:4b`.
+2. **Add the `subagent` tool.** Pi doesn't load its example by default. [The example's README](https://github.com/earendil-works/pi/tree/main/packages/coding-agent/examples/extensions/subagent) shows how to link its two files, `index.ts` and `agents.ts`.
+3. **Add the ponytail skills.** `llm-reviewer` builds on one of them. The package can also change how Pi writes code in every session, so my README shows how to load only the skills.
+4. **Copy my files** into `~/.pi/agent/`.
+5. **Pick your LLM.** Change the `model:` line in both agent files to one you can use.
+
+These are the files you copy:
 
 | File                                      | What it does                                                 |
 | ----------------------------------------- | ------------------------------------------------------------ |
@@ -160,22 +170,16 @@ We created six files. Four are Markdown and YAML files in Pi's agents folder, an
 | `agents/review-report-format.md`          | Gives both reviewers the same report layout.                 |
 | `agents/decision-reviewer.rules.yaml`     | Lists the fixed questions, decision model and cutoff score.  |
 | `extensions/decision-rules.ts`            | Registers `rule_check` and turns model scores into verdicts. |
-| `extensions/ollama-model-registration.ts` | Tells Pi how to reach my local decision models.              |
+| `extensions/ollama-model-registration.ts` | Tells Pi how to reach the local decision model.              |
+| `skills/two-reviewers/SKILL.md`           | Tells the main agent how to start both reviewers.            |
 
-If you use a hosted decision model that's already available in Pi, you can skip the Ollama extension.
-
-The rest of my setup is reused as-is. Pi doesn't load its subagent example by default; the example's README shows how to link its two files into the extensions folder. The `ponytail-review/SKILL.md` file comes from the installed ponytail package under `~/.pi/agent/npm/`.
-
-| File                            | Where it comes from  |
-| ------------------------------- | -------------------- |
-| `extensions/subagent/index.ts`  | Pi example (symlink) |
-| `extensions/subagent/agents.ts` | Pi example (symlink) |
+If you use a hosted decision model that's already available in Pi, skip Ollama and its extension, and change the model in the rules file. The rules are my preferences, so edit those too.
 
 ## Running them side by side
 
-I start both from my main session with a message like `Run code review with both reviewer subagents`. The main agent calls the `subagent` tool once with both tasks, and I can watch the two reviewers run in parallel.
+I start both from my main session with a message like `Run code review with both reviewer subagents`. The `two-reviewers` skill tells the main agent how to do that: give both the same target and requirements, and leave out my reasons for the patch. The main agent calls the `subagent` tool once with both tasks, and I can watch the two reviewers run in parallel.
 
-I ran both reviewers on this post and on [another one about switching models mid-task in Pi](/posts/pi-virtual-model-relay/). In that draft, I'd made it sound like one timed-out call to the decision model would stop the router from asking again. `llm-reviewer` read the code and saw that the router can ask again. `decision-reviewer` found a different mistake: the post used one name for the coding model, but the two versions of my setup used different models. The LLM spotted that by reading the files, not by calling the decision model. The reviewers use different LLMs, too. I can't tell from these runs how much of the difference came from the rule checks.
+I ran both reviewers on this post and on [another one about switching models mid-task in Pi](/posts/pi-virtual-model-relay/). In that draft, I'd made it sound like one timed-out call to the decision model would stop the router from asking again. `llm-reviewer` read the code and saw that the router can ask again. `decision-reviewer` found a different mistake: the post used one name for the coding model, but the two versions of my setup used different models. The LLM spotted that by reading the files, not by calling the decision model. The reviewers used different LLMs then, too. I can't tell from these runs how much of the difference came from the rule checks.
 
 On this post, `llm-reviewer` caught wording that made it sound like Pi installs the model into Ollama. `decision-reviewer` pointed out jargon, but its decision model also mistook a paragraph that describes reviewer instructions for prompt injection. It also called my comparison of the two designs out of scope. The LLM disputed both calls in the report. I sided with the LLM and kept the comparison.
 

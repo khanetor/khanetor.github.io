@@ -1,6 +1,6 @@
 ---
 author: Kha Nguyen
-pubDatetime: 2026-12-08T00:00:00.000+07:00
+pubDatetime: 2027-01-01T00:00:00.000+07:00
 title: "What my two Pi reviewers miss"
 slug: pi-reviewers-what-they-miss
 featured: false
@@ -20,7 +20,9 @@ In that same review, it also found a regression that could show a banner to visi
 
 The reviewer found and explained the bug. It just didn't put it where I'd look first.
 
-I usually run it next to a second reviewer, `llm-reviewer`, where one LLM does the whole review without a decision model. I went back through the first seven runs that used both, rewrote the rules that didn't work, and tested the result on a small function with a known bug. Then I looked at how it held up in eight more reviews, which makes fifteen in all.
+If you build a reviewer like this, here's the part I'd copy: don't ask the decision model how serious a finding is. Ask it narrow yes-or-no questions about one concrete case. That got me clear answers far more often. It didn't get me a ranking, and I'll come back to that.
+
+I usually run it next to a second reviewer, `llm-reviewer`, where one LLM does the whole review without a decision model. I went back through the first seven runs that used both, rewrote the rules that didn't work, and tested the result on a small function with a known bug. Then I looked at how it held up in eight more reviews, which makes fifteen in all. [All the files are on GitHub](https://github.com/khanetor/khanetor.github.io/tree/main/examples/pi-reviewers) if you want to try it yourself.
 
 ![Pi sends one review request to two reviewers. The decision-reviewer's report lists the duplicate tests under Should fix but the banner regression only under Uncertain, so the report's closing verdict names the tests first](@/assets/images/pi-reviewers-what-they-miss.svg)
 
@@ -133,10 +135,12 @@ The two severity questions didn't pull equal weight. The question about incorrec
 I made three smaller changes to `decision-reviewer` after reading the reports:
 
 - **It reads the automated build and test results.** In one review, a rule flagged a difference from nearby code. The LLM dismissed it as harmless at runtime, but the type check had failed on that very line. The reviewer now looks up the build results for the exact commit when it can.
-- **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in the file.
+- **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in [the file](https://github.com/khanetor/khanetor.github.io/blob/main/examples/pi-reviewers/agents/decision-reviewer.rules.yaml).
 - **It no longer asks for comments it would flag.** When a shortcut's limit isn't documented, the reviewer now asks for the pull request description or commit message to say what the limit is and when to revisit it. Before, it could ask for a new code comment that its own rules don't allow.
 
 I checked those changes in seven more reviews. Both reviewers used the same newer language model for those runs, so I kept them separate from the original fifteen. In that spot check, `decision-reviewer` reported a failed CI run and didn't ask for any new shortcut comments. None of the seven showed it catching the kind of type check failure that prompted the change.
+
+Those seven also showed me a new problem. Of their 106 findings, 58 landed under **Must fix**, and one report put 16 of its 18 there. Some of these reviews covered a whole codebase and the language model had changed, so I can't say what caused it. But when more than half the list is a **Must fix**, the heading stops telling me what to read first.
 
 ## The clearest gain was what the review put first
 
@@ -145,6 +149,8 @@ I can't tell from these fifteen reviews whether adding a decision model helps fi
 One misleading metric shows it best. The code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. Both reviewers noticed. `llm-reviewer` mentioned it in the last line of its report, next to the things it hadn't checked. `decision-reviewer` made it finding number one, under **Must fix**, and the metric was fixed. Same bug, two reports, but only one put it where I'd see it first.
 
 The revised rule gave `d3` a narrower judgment to make. "How severe is this?" got a clear answer in 3 of 30 checks. "Does this case cause incorrect behavior?" got one in 10 of the 15 I could trace. If you put a decision model in your own reviewer, give it one concrete case, the evidence for it, and a question it can answer with yes or no.
+
+What those answers don't give you is a ranking. My questions ask whether something breaks, not how badly. In one of the later reports, a crash and a misleading error message both ended up under **Must fix**. With a handful of findings, I can live with that. With 18, I'm back to sorting the list myself, and that's the next thing I want to fix.
 
 It doesn't replace the plain reviewer. In the second batch of eight, `llm-reviewer` found most of the problems that got fixed. `decision-reviewer` added fewer, but some were serious and appeared only in its report. That's why I still run both.
 
