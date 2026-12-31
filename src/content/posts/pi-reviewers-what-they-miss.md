@@ -22,7 +22,7 @@ The reviewer found and explained the bug. It just didn't put it where I'd look f
 
 If you build a reviewer like this, here's the part I'd copy: don't ask the decision model how serious a finding is. Ask it narrow yes-or-no questions about one concrete case. That got me clear answers far more often. It didn't get me a ranking, and I'll come back to that.
 
-I usually run it next to a second reviewer, `llm-reviewer`, where one LLM does the whole review without a decision model. I went back through the first seven runs that used both, rewrote the rules that didn't work, and tested the result on a small function with a known bug. Then I looked at how it held up in eight more reviews, which makes fifteen in all. The previous post has [all the files and setup steps](/posts/pi-review-subagents/#set-it-up-yourself) if you want to try it yourself.
+I usually run `decision-reviewer` next to a second reviewer, `llm-reviewer`, where one LLM does the whole review without a decision model. I went back through the first seven runs that used both, rewrote the rules that didn't work, and tested the result on a small function with a known bug. Then I looked at how it held up in eight more reviews, which makes fifteen in all. The previous post has [all the files and setup steps](/posts/pi-review-subagents/#set-it-up-yourself) if you want to try it yourself.
 
 ![Pi sends one review request to two reviewers. The decision-reviewer's report lists the duplicate tests under Should fix but the banner regression only under Uncertain, so the report's closing verdict names the tests first](@/assets/images/pi-reviewers-what-they-miss.svg)
 
@@ -30,7 +30,7 @@ I usually run it next to a second reviewer, `llm-reviewer`, where one LLM does t
 
 In each of those first seven runs, I'd asked both reviewers to look at the same change. I checked the reports against the drafts or code they actually reviewed, not the versions after the fixes. I didn't count agreement as proof that a finding was right, or a merged pull request as proof that the reviewer had found everything.
 
-On [the Relay post](/posts/pi-virtual-model-relay/), `llm-reviewer` caught an inaccurate description of timeouts. I'd written it as if a timeout meant the planner would have to make the first edit. The router can ask again later in the same turn. `decision-reviewer` caught a different mistake: I used the same name for the coding model in two versions of Relay, but the versions pointed to different models. That finding came from its LLM reading the code, not from a rule that knew anything about model names.
+One of those runs was on my post about [Relay](/posts/pi-virtual-model-relay/), my setup for switching models mid-task. `llm-reviewer` caught an inaccurate description of timeouts. I'd made it sound like one timeout would stop Relay from asking its decision model again, but it can ask again later in the same turn. `decision-reviewer` caught a different mistake: I used the same name for the coding model in two versions of Relay, but the versions pointed to different models. That finding came from its LLM reading the code, not from a rule that knew anything about model names.
 
 On the banner change, one reviewer traced a mismatch between the redirect and the caching decision. The other followed a request without a visitor ID and found that the banner could still appear. Both were worth bringing up, and neither report alone had both. They also independently flagged one of the duplicate tests. I only needed to read that finding once.
 
@@ -50,7 +50,7 @@ finding.severity:
     nice: A small speed-up, or a shorter form of code that already works
 ```
 
-That's a lot to pack into one decision. `d3` has to weigh everything at once and settle on one label, and the label only counts if its score reaches 0.8, the same cutoff as in the first post. In 27 of 30 severity checks across those seven runs, counting retries, no label got there and the answer came back **Uncertain**. The only label that ever made it was **Should fix**.
+That's a lot to pack into one decision. `d3` has to weigh everything at once and settle on one label, and the label only counts if its score reaches 0.8, the same cutoff as in the previous post. In 27 of 30 severity checks across those seven runs, counting retries, no label got there and the answer came back **Uncertain**. The only label that ever made it was **Should fix**.
 
 That's what happened to the banner regression. `d3` leaned toward `must` with a score of 0.71, then 0.78 when the reviewer retried with more evidence. Close, but still **Uncertain**. The two duplicate tests got `should` at 0.82 and 0.90, so they went straight under **Should fix**. I got a tidy list of small fixes, and the important question stayed open.
 
@@ -92,7 +92,7 @@ Here are the findings from the opening again. The old column shows the chosen la
 
 Those three were part of a replay of 16 archived draft findings. The old rule left 13 of them without a severity; the new pair left six.
 
-The TODO comment from the first post gets an answer now, too. Back then, `d3` was sure the comment broke a rule but couldn't say how serious that was. I wrote up the finding myself and ran just the two new severity checks. Both came back as a clear no, at 0.01 and 0.00, which would put it under **Should fix**.
+The TODO comment from the previous post gets an answer now, too. Back then, `d3` was sure the comment broke a rule but couldn't say how serious that was. I wrote up the finding myself and ran just the two new severity checks. Both came back as a clear no, at 0.01 and 0.00, which would put it under **Should fix**.
 
 Having fewer unanswered questions isn't the same as having better judgment, though. In the replay, the new questions also put two findings about jargon under **Must fix**. I still want the report to show the case, not just the heading.
 
@@ -126,7 +126,7 @@ The new claim check did less well. When I reran both reviewers on the original R
 
 ## Eight real reviews later, it's better but not fixed
 
-Important findings are easier to spot now. In the first seven reviews, `decision-reviewer` didn't put any of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there. Six held up as blockers. One was downgraded and one became a documented limit, which is why I don't want **Must fix** to block a merge on its own.
+Important findings were easier to spot in these eight. In the first seven reviews, `decision-reviewer` didn't put any of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there. Six held up as blockers. One was downgraded and one became a documented limit, which is why I don't want **Must fix** to block a merge on its own.
 
 Ten of the 26 findings still had no settled severity. And the two batches covered different changes, so this wasn't a controlled test.
 
@@ -138,7 +138,7 @@ I made three smaller changes to `decision-reviewer` after reading the reports:
 - **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in [the file](/posts/pi-review-subagents/#the-files).
 - **It no longer asks for comments it would flag.** When a shortcut's limit isn't documented, the reviewer now asks for the pull request description or commit message to say what the limit is and when to revisit it. Before, it could ask for a new code comment that its own rules don't allow.
 
-I checked those changes in seven more reviews. Both reviewers used the same newer language model for those runs, so I kept them separate from the original fifteen. In that spot check, `decision-reviewer` reported a failed CI run and didn't ask for any new shortcut comments. None of the seven showed it catching the kind of type check failure that prompted the change.
+I checked those changes in seven more reviews. Both reviewers used the same newer language model for those runs, so I kept them separate from the original fifteen. In that spot check, `decision-reviewer` reported a failed automated build and test run, and didn't ask for any new shortcut comments. None of the seven showed it catching the kind of type check failure that prompted the change.
 
 Those seven also showed me a new problem. Of their 106 findings, 58 landed under **Must fix**, and one report put 16 of its 18 there. Some of these reviews covered a whole codebase and the language model had changed, so I can't say what caused it. But when more than half the list is a **Must fix**, the heading stops telling me what to read first.
 
@@ -152,6 +152,6 @@ The revised rule gave `d3` a narrower judgment to make. "How severe is this?" go
 
 What those answers don't give you is a ranking. My questions ask whether something breaks, not how badly. In one of the later reports, a crash and a misleading error message both ended up under **Must fix**. With a handful of findings, I can live with that. With 18, I'm back to sorting the list myself, and that's the next thing I want to fix.
 
-It doesn't replace the plain reviewer. In the second batch of eight, `llm-reviewer` found most of the problems that got fixed. `decision-reviewer` added fewer, but some were serious and appeared only in its report. That's why I still run both.
+`decision-reviewer` doesn't replace the plain reviewer. In the second batch of eight, `llm-reviewer` found most of the problems that got fixed. The one with `d3` added fewer, but some were serious and appeared only in its report. That's why I still run both.
 
 I don't need the two reports to agree. I need the problem that matters to be the first thing I read.

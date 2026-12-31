@@ -15,9 +15,9 @@ tags:
 description: "How I built two code-review subagents in Pi: one where a single LLM does everything, and one where a decision model gets the final say on fixed review rules."
 ---
 
-An agent writes a patch. I ask it to review the patch. It tells me the code does what it was designed to do. Fine, but it was the one that designed it.
-
 _Updated January 1, 2027: this post now matches the setup I use today, and [the full files are below](#set-it-up-yourself). I wrote about what I changed, and why, in [What my two Pi reviewers miss](/posts/pi-reviewers-what-they-miss/)._
+
+An agent writes a patch. I ask it to review the patch. It tells me the code does what it was designed to do. Fine, but it was the one that designed it.
 
 I want a reviewer to start with the changes and the requirements, not the conversation that produced them. In [Pi](https://github.com/earendil-works/pi), my coding agent, I use two reviewers that start fresh:
 
@@ -32,7 +32,7 @@ A subagent is a second agent that my main agent can hand a task to. I didn't wri
 
 The new process gets the task, but not the chat that led up to it. It can still work in the same folder: it reads the code, runs `git diff` to see what changed, and sends its report back to my main agent.
 
-Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the model, how hard it thinks (`:high`) and the tools. The rest of the file holds the agent's standing instructions. Here's a shortened excerpt from `llm-reviewer.md`:
+Each agent is a Markdown file in `~/.pi/agent/agents/`. A short header picks the model, how hard it thinks (`:high`) and the tools. The rest of the file holds the agent's standing instructions. Here's a shortened version of `llm-reviewer.md`:
 
 ```markdown
 ---
@@ -43,7 +43,7 @@ model: openai-codex/gpt-6.3-astra:high
 ---
 
 Judge the code by what it does, not by what its author says it does.
-Follow the ponytail-review skill for the review method and checks.
+Follow the ponytail-review skill for method and severity, except where this file differs.
 Use ~/.pi/agent/agents/review-report-format.md for the report layout.
 ```
 
@@ -80,7 +80,7 @@ The decision model can run anywhere Pi can reach; Pi supports hosted ones too. I
 
 ### How a rule check works
 
-`decision-reviewer` has its own instructions. Here's a shortened excerpt from `decision-reviewer.md`:
+`decision-reviewer` has its own instructions. Here's a shortened version of `decision-reviewer.md`:
 
 ```markdown
 ---
@@ -149,7 +149,9 @@ The requirement was "When run, greet.py prints hello followed by a newline."
 
 The decision model flagged the TODO, but couldn't decide how serious it was. My first prompt didn't say what to do when the violation was clear but the severity wasn't. The LLM put it under **Should fix** anyway, borrowing a rule from `llm-reviewer`. It explained why, but the point of the tool was that the LLM wouldn't make that call itself.
 
-I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The decision model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer. I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all. The severity question itself has changed since then, too. [The follow-up](/posts/pi-reviewers-what-they-miss/#i-was-asking-d3-my-decision-model-a-question-it-couldnt-answer) shows the old and new versions.
+I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. Back then, another rule asked whether to delete the comment or move its content to the commit message, and the decision model couldn't decide that either. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer.
+
+I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all. The severity question itself has changed since then, too. [The follow-up](/posts/pi-reviewers-what-they-miss/#i-was-asking-d3-my-decision-model-a-question-it-couldnt-answer) shows the old and new versions.
 
 ## Set it up yourself
 
@@ -169,7 +171,7 @@ I run this on Pi 1.12.0 and Ollama 0.40.26.
 
 4. **Create the seven files below** in `~/.pi/agent/`. If you already register an `ollama` provider in Pi, add the `d3:4b` entry to that extension instead of creating a second one.
 
-5. **Pick your LLM.** Change the `model:` line in both reviewer files to one you can use. `pi --list-models` shows them.
+5. **Pick your LLM.** Change the `model:` line in both reviewer files to one you can use. `pi --list-models` lists what you have.
 
 If you use a hosted decision model that's already available in Pi, skip Ollama and its extension, and change `model` in the rules file. The rules are my preferences, such as flagging most code comments, so edit those too.
 
