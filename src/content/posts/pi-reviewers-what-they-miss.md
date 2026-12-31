@@ -32,7 +32,7 @@ On [the Relay post](/posts/pi-virtual-model-relay/), `llm-reviewer` caught an in
 
 On the banner change, one reviewer traced a mismatch between the redirect and the caching decision. The other followed a request without a visitor ID and found that the banner could still appear. Both were worth bringing up, and neither report alone had both. They also independently flagged one of the duplicate tests. I only needed to read that finding once.
 
-The runs show me what I got by using the two together. They don't tell me how much of the difference came from the decision model: the two setups use different language models, and in one run I gave one reviewer a more specific task.
+The runs show me what I got by using the two together. They don't tell me how much of the difference came from the decision model: the two setups used different language models, and in one run I gave one reviewer a more specific task.
 
 ## I was asking d3, my decision model, a question it couldn't answer
 
@@ -90,7 +90,7 @@ Here are the findings from the opening again. The old column shows the chosen la
 
 Those three were part of a replay of 16 archived draft findings. The old rule left 13 of them without a severity; the new pair left six.
 
-The TODO comment from the first post gets an answer now, too. Back then, `d3` was sure the comment broke a rule but couldn't say how serious that was. When I ran the two new questions on it, both came back as a clear no, at 0.01 and 0.00. That makes it a **Should fix**.
+The TODO comment from the first post gets an answer now, too. Back then, `d3` was sure the comment broke a rule but couldn't say how serious that was. I wrote up the finding myself and ran just the two new severity checks. Both came back as a clear no, at 0.01 and 0.00, which would put it under **Should fix**.
 
 Having fewer unanswered questions isn't the same as having better judgment, though. In the replay, the new questions also put two findings about jargon under **Must fix**. I still want the report to show the case, not just the heading.
 
@@ -136,7 +136,7 @@ I made three smaller changes to `decision-reviewer` after reading the reports:
 - **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in the file.
 - **It no longer asks for comments it would flag.** When a shortcut's limit isn't documented, the reviewer now asks for the pull request description or commit message to say what the limit is and when to revisit it. Before, it could ask for a new code comment that its own rules don't allow.
 
-I've since run it on seven more reviews, which aren't part of the fifteen here. The changes do what I wanted: it reported a failed build in one, and it stopped asking for comments its own rules would flag. I haven't yet seen it catch the kind of type check failure that led to the first change.
+I checked those changes in seven more reviews. Both reviewers used the same newer language model for those runs, so I kept them separate from the original fifteen. In that spot check, `decision-reviewer` reported a failed CI run and didn't ask for any new shortcut comments. None of the seven showed it catching the kind of type check failure that prompted the change.
 
 ## The clearest gain was what the review put first
 
@@ -146,6 +146,6 @@ One misleading metric shows it best. The code sampled crashes but not page loads
 
 The revised rule gave `d3` a narrower judgment to make. "How severe is this?" got a clear answer in 3 of 30 checks. "Does this case cause incorrect behavior?" got one in 10 of the 15 I could trace. If you put a decision model in your own reviewer, give it one concrete case, the evidence for it, and a question it can answer with yes or no.
 
-It doesn't replace the plain reviewer. In the last eight reviews, `llm-reviewer` found most of the problems that got fixed. `decision-reviewer` added fewer, but some were serious and appeared only in its report. That's why I still run both.
+It doesn't replace the plain reviewer. In the second batch of eight, `llm-reviewer` found most of the problems that got fixed. `decision-reviewer` added fewer, but some were serious and appeared only in its report. That's why I still run both.
 
 I don't need the two reports to agree. I need the problem that matters to be the first thing I read.
