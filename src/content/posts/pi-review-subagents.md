@@ -179,3 +179,5 @@ On this post, `llm-reviewer` caught wording that made it sound like Pi installs 
 ## So which one?
 
 I keep both. `llm-reviewer` is the one to reach for when I just want a fresh read. `decision-reviewer` takes more setup because it needs a decision model. In my setup that means keeping Ollama running and sometimes splitting up evidence to fit the model's input limit. Running both in parallel gives me two reads of the same change. The second report also shows me where a fixed rule was hard to apply. On this post, the extra model didn't settle the argument. It let me see there was one.
+
+_I've since changed parts of this setup. [The follow-up](/posts/pi-reviewers-what-they-miss/) explains why and has all the current files._
