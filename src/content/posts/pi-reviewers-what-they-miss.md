@@ -16,7 +16,7 @@ description: "What fifteen side-by-side reviews taught me about where two review
 
 My `decision-reviewer` told me to remove two duplicate tests. It's an AI code reviewer: a large language model (LLM) reads the change, and a decision model, `d3`, answers fixed questions about its findings. I described the setup in [the previous post about my two Pi reviewers](/posts/pi-review-subagents/).
 
-On that same review, it also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first — and that's the line my eye goes to first, every time.
+In that same review, it also found a regression that could show a banner to visitors who shouldn't see it. The duplicate tests went under **Should fix**. The regression went under **Uncertain**. In the report's closing verdict, the tests came first — and that's the line my eye goes to first, every time.
 
 The reviewer found and explained the bug. It just didn't put it where I'd look first.
 
@@ -28,7 +28,7 @@ I usually run it next to a second reviewer, `llm-reviewer`, where one LLM does t
 
 In each of those first seven runs, I'd asked both reviewers to look at the same change. I checked the reports against the drafts or code they actually reviewed, not the versions after the fixes. I didn't count agreement as proof that a finding was right, or a merged pull request as proof that the reviewer had found everything.
 
-On [the Relay post](/posts/pi-virtual-model-relay/), the LLM-only reviewer caught an inaccurate description of timeouts. I'd written it as if a timeout meant the planner would have to make the first edit. The router can ask again later in the same turn. The other reviewer caught a different mistake: I used the same name for the coding model in two versions of Relay, but the versions pointed to different models. That finding came from its LLM reading the code, not from a rule that knew anything about model names.
+On [the Relay post](/posts/pi-virtual-model-relay/), `llm-reviewer` caught an inaccurate description of timeouts. I'd written it as if a timeout meant the planner would have to make the first edit. The router can ask again later in the same turn. `decision-reviewer` caught a different mistake: I used the same name for the coding model in two versions of Relay, but the versions pointed to different models. That finding came from its LLM reading the code, not from a rule that knew anything about model names.
 
 On the banner change, one reviewer traced a mismatch between the redirect and the caching decision. The other followed a request without a visitor ID and found that the banner could still appear. Both were worth bringing up, and neither report alone had both. They also independently flagged one of the duplicate tests. I only needed to read that finding once.
 
@@ -76,7 +76,7 @@ Neither rule asks how serious the finding is. Each asks what happens in the case
 
 - **Either question scores 0.8 or higher for yes:** **Must fix**.
 - **Both score 0.2 or lower for yes:** **Should fix**.
-- **Anything else**: severity stays pending. If a pending finding could change whether I'd ship, it now comes before cleanup in the verdict.
+- **Anything else:** severity stays pending. If a pending finding could change whether I'd ship, it now comes before cleanup in the verdict.
 
 None of these headings blocks a merge. The score decides where a finding goes in the report. I decide what has to be fixed before the change ships.
 
@@ -88,15 +88,15 @@ Here are the findings from the opening again. The old column shows the chosen la
 | First duplicate test  | `should` 0.82, **Should fix** | 0.09                 | 0.01                | **Should fix** |
 | Second duplicate test | `should` 0.90, **Should fix** | 0.05                 | 0.00                | **Should fix** |
 
+Those three were part of a replay of 16 archived draft findings. The old rule left 13 of them without a severity; the new pair left six.
+
 The TODO comment from the first post gets an answer now, too. Back then, `d3` was sure the comment broke a rule but couldn't say how serious that was. When I ran the two new questions on it, both came back as a clear no, at 0.01 and 0.00. That makes it a **Should fix**.
 
-I replayed the new checks on 16 archived draft findings. The old rule left 13 without a severity; the new pair left six. It put the banner regression under **Must fix**, but it also put two findings about jargon there.
-
-Having fewer unanswered questions isn't the same as having better judgment. I still want the report to show the case, not just the heading.
+Having fewer unanswered questions isn't the same as having better judgment, though. In the replay, the new questions also put two findings about jargon under **Must fix**. I still want the report to show the case, not just the heading.
 
 ## A rule is only as good as the evidence it gets
 
-The decision model doesn't see a whole rule. It gets `instructions` and `criteria`. Two other lines, `snippet` and `context`, are notes to the reviewing LLM about what to copy out of the code and send along. Here's one of three rules I added, shortened:
+The decision model doesn't see a whole rule. It gets `instructions` and `criteria`. Two other lines, `snippet` and `context`, are notes to the LLM inside `decision-reviewer` about what to copy out of the code and send along. Here's one of three rules I added, shortened:
 
 ```yaml
 claim.supported:
@@ -112,30 +112,28 @@ claim.supported:
 
 A claim can say a cache updates within a minute; the polling code can show that it keeps the old value if a fetch fails. That is a small comparison a decision model can make. It still needs the reviewer to find and send the right code.
 
-The other two new rules work the same way. One compares changed code with the closest code doing the same job, and the other looks at what happens when a failure reaches its caller. Together with the severity split, that took the file from nine rules to thirteen.
-
-I also narrowed some existing rules. The scope rule looks at code changes, not paragraphs that explain a design. For a documented shortcut, the reviewer sends the lines that state the limit and when to replace it, not the whole pull request. Describing what an AI tool does isn't, by itself, an instruction for the reviewer to follow.
-
-The LLM-only reviewer got a shorter instruction file, too. It now explicitly checks what happens when a failure keeps recurring, compares nearby implementations, and reads the docs the change might have made stale. Neither reviewer needed a new tool to do those things.
+The other two new rules work the same way. One compares changed code with the closest code doing the same job, and the other looks at what happens when a failure reaches its caller. With the severity split, that took the file from nine rules to thirteen. I also narrowed a few older rules that flagged things they shouldn't, and gave `llm-reviewer` a shorter instruction file that asks for the same kind of comparisons.
 
 ## I planted a bug to see where they'd put it
 
 I made a small inventory function with a known bug. It was meant to subtract the number of units sold and stop at zero, but it used `min` instead of `max`. With five units on hand and two sold, the function returned zero instead of three. Two tests checked exactly the same case: zero units on hand, zero sold. Both passed.
 
-I gave the same task to both reviewers. Both found the bug, called it **Must fix**, and gave the case that proved it. Both also caught the duplicate tests, but the decision reviewer still left their severity pending. This time the verdict put the wrong inventory count first.
+I gave the same task to both reviewers. Both found the bug, called it **Must fix**, and gave the case that proved it. Both also caught the duplicate tests, but `decision-reviewer` still left their severity pending. This time its verdict put the inventory bug first.
 
-I also went back to the original Relay draft. Both reviewers flagged a missing fallback in the Relay variant that sends code reviews to their own model: if the decision model is down, a fresh review request never reaches the review model. The LLM-only reviewer caught the original timeout wording again. The decision reviewer pointed out a separate cost: Relay can wait for the decision model more than once in a planning turn. In that rerun, the decision model was **Uncertain** on 18 of 30 claim checks, counting retries. The reviewing LLM also disputed two flags. I'd rather save the claim check for claims that would change what a reader does.
+The new claim check did less well. When I reran both reviewers on the original Relay draft, `d3` was **Uncertain** on 18 of 30 claim checks, counting retries. I'd rather save that check for claims that would change what a reader does.
 
 ## Eight real reviews later, it's better but not fixed
 
-The update helped with the problem I started with: important findings were easier to spot. In the first seven paired reviews, the decision reviewer put none of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there, though ten others still had no settled severity. Of the eight, six were treated as blockers, one was downgraded, and one turned into a documented limit. That's why I don't want a **Must fix** to block a merge on its own. One of the six led to a fix for a misleading metric: the code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. The reviewing LLM traced the two code paths; the new severity checks put the finding at the top of the report. These were different changes, not a test of both versions on the same code.
+Important findings are easier to spot now. In the first seven reviews, `decision-reviewer` didn't put any of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there. Six held up as blockers. One was downgraded and one became a documented limit, which is why I don't want **Must fix** to block a merge on its own.
+
+Ten of the 26 findings still had no settled severity. And the two batches covered different changes, so this wasn't a controlled test.
 
 The two severity questions didn't pull equal weight. The question about incorrect behavior drove every useful **Must fix** call I could trace. The explicit-requirement question stayed uncertain even when a latency check used the 90th percentile and the requirement named the 95th. The mismatch was clear; whether it should block the rollout was a separate question.
 
-I made three smaller changes to the decision reviewer after reading the reports:
+I made three smaller changes to `decision-reviewer` after reading the reports:
 
-- **It reads the automated build and test results.** In one review, a rule flagged a difference from nearby code. The reviewing LLM dismissed it as harmless at runtime, but the type check had failed on that very line. The reviewer now looks up the build results for the exact commit when it can.
-- **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The reviewing LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in the file.
+- **It reads the automated build and test results.** In one review, a rule flagged a difference from nearby code. The LLM dismissed it as harmless at runtime, but the type check had failed on that very line. The reviewer now looks up the build results for the exact commit when it can.
+- **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in the file.
 - **It no longer asks for comments it would flag.** When a shortcut's limit isn't documented, the reviewer now asks for the pull request description or commit message to say what the limit is and when to revisit it. Before, it could ask for a new code comment that its own rules don't allow.
 
 I haven't tried those three changes on a new review yet.
@@ -144,7 +142,7 @@ I haven't tried those three changes on a new review yet.
 
 I can't tell from these fifteen reviews whether adding a decision model helps find more bugs. The serious findings I could trace came from an LLM following the code from one file to the next. What I could see was how the revised checks changed which findings I saw first.
 
-The crash metric shows it best. Both reviewers noticed that crashes were sampled and page loads weren't. `llm-reviewer` mentioned it in the last line of its report, next to the things it hadn't checked. `decision-reviewer` made it finding number one, under **Must fix**. It was the same problem in the same change, and only one report made it hard to miss.
+One misleading metric shows it best. The code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. Both reviewers noticed. `llm-reviewer` mentioned it in the last line of its report, next to the things it hadn't checked. `decision-reviewer` made it finding number one, under **Must fix**, and the metric was fixed. Same bug, two reports, but only one put it where I'd see it first.
 
 The revised rule gave `d3` a narrower judgment to make. "How severe is this?" got a clear answer in 3 of 30 checks. "Does this case cause incorrect behavior?" got one in 10 of the 15 I could trace. If you put a decision model in your own reviewer, give it one concrete case, the evidence for it, and a question it can answer with yes or no.
 
