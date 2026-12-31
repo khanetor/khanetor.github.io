@@ -136,7 +136,7 @@ I made three smaller changes to `decision-reviewer` after reading the reports:
 - **It asks the decision model two fewer questions.** One was whether a draft finding was concrete; the other was where the content of a flagged comment should go. In the traces I could inspect, the first check passed every draft and the second never picked a destination. The LLM still has to give a concrete case and say what to do with the comment. That leaves eleven rules in the file.
 - **It no longer asks for comments it would flag.** When a shortcut's limit isn't documented, the reviewer now asks for the pull request description or commit message to say what the limit is and when to revisit it. Before, it could ask for a new code comment that its own rules don't allow.
 
-I haven't tried those three changes on a new review yet.
+I've since run it on seven more reviews, which aren't part of the fifteen here. The changes do what I wanted: it reported a failed build in one, and it stopped asking for comments its own rules would flag. I haven't yet seen it catch the kind of type check failure that led to the first change.
 
 ## The clearest gain was what the review put first
 
