@@ -93,7 +93,7 @@ Use rule_check for every applicable rule in decision-reviewer.rules.yaml.
 If rule_check is missing or fails, stop and report why the review didn't run.
 ```
 
-Both reviewers read `review-report-format.md`. It tells them how to present a finding, not how to decide whether something is a finding or how serious it is. Neither reviewer reads the other's instructions. The format file sits next to the two agent files, but it doesn't have a metadata header, so Pi's subagent extension doesn't load it as an agent.
+Neither reviewer reads the other's instructions, but both read `review-report-format.md`. It tells them how to present a finding, not how to decide whether something is a finding or how serious it is. It sits next to the two agent files without a metadata header, so Pi's subagent extension doesn't load it as an agent.
 
 `rule_check` is off by default, so my main session and `llm-reviewer` can't call it. `decision-reviewer` turns it on by naming it in its tool list. The questions and the choice of decision model live in `decision-reviewer.rules.yaml`. Here's the rule for comments, shortened:
 
@@ -147,11 +147,13 @@ The requirement was "When run, greet.py prints hello followed by a newline."
 
 The decision model flagged the TODO, but couldn't decide how serious it was. My first prompt didn't say what to do when the violation was clear but the severity wasn't. The LLM put it under **Should fix** anyway, borrowing a rule from `llm-reviewer`. It explained why, but the point of the tool was that the LLM wouldn't make that call itself.
 
-I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The decision model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer. I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all.
+I changed the instructions and tried the same file again. This time the finding went under **Uncertain**, with the violation confirmed and its severity still open. The decision model also couldn't decide whether to delete the comment or move its content to the commit message. The report didn't pretend it knew. "Is this a problem?" and "How serious is it?" are separate questions. I hadn't said what to do when only one had an answer.
+
+I later split out the shared layout so the second reviewer wouldn't inherit the first one's severity rules at all.
 
 ## The files in my setup
 
-We created six files. Four are Markdown and YAML files in Pi's agents folder, and two are small extensions. The paths in these tables are relative to `~/.pi/agent/`.
+I ended up with six files of my own: four Markdown and YAML files in Pi's agents folder, and two small extensions. The paths are relative to `~/.pi/agent/`.
 
 | File                                      | What it does                                                 |
 | ----------------------------------------- | ------------------------------------------------------------ |
@@ -164,12 +166,7 @@ We created six files. Four are Markdown and YAML files in Pi's agents folder, an
 
 If you use a hosted decision model that's already available in Pi, you can skip the Ollama extension.
 
-The rest of my setup is reused as-is. Pi doesn't load its subagent example by default; the example's README shows how to link its two files into the extensions folder. The `ponytail-review/SKILL.md` file comes from the installed ponytail package under `~/.pi/agent/npm/`.
-
-| File                            | Where it comes from  |
-| ------------------------------- | -------------------- |
-| `extensions/subagent/index.ts`  | Pi example (symlink) |
-| `extensions/subagent/agents.ts` | Pi example (symlink) |
+I didn't write the rest. The `subagent` tool is Pi's example. Pi doesn't load it by default, but the example's README shows how to link its two files, `index.ts` and `agents.ts`, into `extensions/subagent/`. The `ponytail-review` skill comes with the ponytail package, which Pi installs under `~/.pi/agent/npm/`.
 
 ## Running them side by side
 
@@ -182,3 +179,5 @@ On this post, `llm-reviewer` caught wording that made it sound like Pi installs 
 ## So which one?
 
 I keep both. `llm-reviewer` is the one to reach for when I just want a fresh read. `decision-reviewer` takes more setup because it needs a decision model. In my setup that means keeping Ollama running and sometimes splitting up evidence to fit the model's input limit. Running both in parallel gives me two reads of the same change. The second report also shows me where a fixed rule was hard to apply. On this post, the extra model didn't settle the argument. It let me see there was one.
+
+_I've since changed parts of this setup. [The follow-up](/posts/pi-reviewers-what-they-miss/) explains why and has all the current files._
