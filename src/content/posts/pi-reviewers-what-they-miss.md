@@ -78,6 +78,8 @@ Neither rule asks how serious the finding is. Each asks what happens in the case
 - **Both score 0.2 or lower for yes:** **Should fix**.
 - **Anything else**: severity stays pending. If a pending finding could change whether I'd ship, it now comes before cleanup in the verdict.
 
+None of these headings blocks a merge. The score decides where a finding goes in the report. I decide what has to be fixed before the change ships.
+
 Here are the findings from the opening again. The old column shows the chosen label and its score. The two new columns show scores for yes from a replay of those findings:
 
 | Finding               | Old rule                      | Fails a requirement? | Incorrect behavior? | New heading    |
@@ -85,6 +87,8 @@ Here are the findings from the opening again. The old column shows the chosen la
 | Banner regression     | `must` 0.78, so **Uncertain** | 0.89                 | 0.97                | **Must fix**   |
 | First duplicate test  | `should` 0.82, **Should fix** | 0.09                 | 0.01                | **Should fix** |
 | Second duplicate test | `should` 0.90, **Should fix** | 0.05                 | 0.00                | **Should fix** |
+
+The TODO comment from the first post gets an answer now, too. Back then, `d3` was sure the comment broke a rule but couldn't say how serious that was. When I ran the two new questions on it, both came back as a clear no, at 0.01 and 0.00. That makes it a **Should fix**.
 
 I replayed the new checks on 16 archived draft findings. The old rule left 13 without a severity; the new pair left six. It put the banner regression under **Must fix**, but it also put two findings about jargon there.
 
@@ -124,7 +128,7 @@ I also went back to the original Relay draft. Both reviewers flagged a missing f
 
 ## Eight real reviews later, it's better but not fixed
 
-The update helped with the problem I started with: important findings were easier to spot. In the first seven paired reviews, the decision reviewer put none of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there. Six of those were treated as blockers, one was downgraded, and one turned into a documented limit. One of the six led to a fix for a misleading metric: the code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. The reviewing LLM traced the two code paths; the new severity checks put the finding at the top of the report. These were different changes, not a test of both versions on the same code.
+The update helped with the problem I started with: important findings were easier to spot. In the first seven paired reviews, the decision reviewer put none of its 16 findings under **Must fix**. In the next eight, it put eight of 26 there, though ten others still had no settled severity. Of the eight, six were treated as blockers, one was downgraded, and one turned into a documented limit. That's why I don't want a **Must fix** to block a merge on its own. One of the six led to a fix for a misleading metric: the code sampled crashes but not page loads, so dividing crashes by loads made the app look healthier than it was. The reviewing LLM traced the two code paths; the new severity checks put the finding at the top of the report. These were different changes, not a test of both versions on the same code.
 
 The two severity questions didn't pull equal weight. The question about incorrect behavior drove every useful **Must fix** call I could trace. The explicit-requirement question stayed uncertain even when a latency check used the 90th percentile and the requirement named the 95th. The mismatch was clear; whether it should block the rollout was a separate question.
 
